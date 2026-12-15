@@ -60,7 +60,7 @@ def auditar(port: Portfolio, metricas: pd.DataFrame) -> pd.DataFrame:
                                    f"{p.avanco_planejado:.0%}.", sev))
 
     for _, p in implantacao.iterrows():
-        if p.contingencia_restante < 0:
+        if p.variacao_vs_orcamento_total < 0:
             achados.append(_achado(p, "EAC_ESTOURO",
                                    f"Custo final previsto {_usd(p.eac_total)} supera o orçamento total "
                                    f"{_usd(p.orcamento_total)} em {_usd(-p.variacao_vs_orcamento_total)}."))

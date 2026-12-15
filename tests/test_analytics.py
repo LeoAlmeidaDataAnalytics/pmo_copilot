@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import numpy as np
-import pytest
 
 from pmo_copilot.analytics import metrics
 from pmo_copilot.data.generator import gerar_portfolio

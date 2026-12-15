@@ -19,6 +19,8 @@ REGEX_CODIGO_SUSPEITO = re.compile(r"\b[A-Z]{2,4}-[A-Z]{2,3}-\d{2,4}\b")
 
 
 def usd(v: float) -> str:
+    if pd.isna(v):
+        return "n/d"
     v = float(v)
     if abs(v) >= 1e9:
         return f"US$ {v / 1e9:,.2f} bi"
@@ -43,6 +45,7 @@ def bloco_indicadores(m: pd.DataFrame, data_corte, empresa: str) -> str:
     saude = m["saude"].value_counts()
     ativos = int(m["ativo"].sum())
     n = len(m)
+    pct_real = "n/d" if pd.isna(r.pct_realizado) else f"{r.pct_realizado:.0%} do orçamento"
     linhas = [
         f"# Relatório Executivo de Saúde do Portfólio — {empresa}",
         f"**Data de corte:** {data_corte.strftime('%d/%m/%Y')} · **Moeda:** USD",
@@ -52,7 +55,7 @@ def bloco_indicadores(m: pd.DataFrame, data_corte, empresa: str) -> str:
         _md_tabela(pd.DataFrame([
             ("Projetos no portfólio", f"{n} ({ativos} ativos, {n - ativos} encerrados)"),
             ("Orçamento total (base + contingência)", usd(r.orcamento_total)),
-            ("Realizado (AC)", f"{usd(r.ac)} ({r.pct_realizado:.0%} do orçamento)"),
+            ("Realizado (AC)", f"{usd(r.ac)} ({pct_real})"),
             ("Comprometido", usd(r.comprometido)),
             ("Saldo a comprometer", usd(r.saldo_a_comprometer)),
             ("EAC projetado (com mudanças aprovadas)", usd(r.eac_total)),

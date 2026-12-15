@@ -1,6 +1,7 @@
 """Acesso à base SQLite do portfólio."""
 from __future__ import annotations
 
+import contextlib
 import sqlite3
 from dataclasses import dataclass
 from datetime import date
@@ -42,12 +43,13 @@ def garantir_base(db_path: Path = config.DB_PATH) -> None:
     """Gera a base mock caso ela ainda não exista."""
     if not db_path.exists():
         from pmo_copilot.data.generator import gerar_portfolio, salvar
-        salvar(gerar_portfolio(), db_path=db_path)
+        gabarito_path = config.GABARITO_PATH if db_path == config.DB_PATH else db_path.parent / "gabarito.csv"
+        salvar(gerar_portfolio(), db_path=db_path, gabarito_path=gabarito_path)
 
 
 def carregar_portfolio(db_path: Path = config.DB_PATH) -> Portfolio:
     garantir_base(db_path)
-    with sqlite3.connect(db_path) as conn:
+    with contextlib.closing(sqlite3.connect(db_path)) as conn:
         dfs = {t: pd.read_sql_query(f"SELECT * FROM {t}", conn) for t in TABELAS}
     return Portfolio(**dfs)
 

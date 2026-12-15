@@ -33,7 +33,7 @@ def montar_equipe_pmo(api_key: str | None = None) -> Crew:
     )
     especialista_riscos = _agente(
         prompts.RISCOS, llm,
-        [tools.listar_riscos_criticos, tools.consultar_pm, tools.obter_resumo_por_unidade],
+        [tools.listar_riscos_criticos, tools.consultar_pm, tools.listar_pms_sobrecarregados, tools.obter_resumo_por_unidade],
     )
     gerente = _agente(
         prompts.GERENTE, llm,
