@@ -1,8 +1,6 @@
 """Testes de conformidade e auditoria de regras de PMO contra o gabarito mock."""
 from __future__ import annotations
 
-import pytest
-
 from pmo_copilot.analytics import compliance, metrics
 from pmo_copilot.data.generator import gerar_portfolio
 from pmo_copilot.data.repository import Portfolio

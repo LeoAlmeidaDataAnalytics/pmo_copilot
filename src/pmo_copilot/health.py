@@ -13,6 +13,7 @@ mapeado para status executivos (`healthy`, `degraded`, `unhealthy`) e códigos H
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import platform
 import sqlite3
@@ -134,7 +135,9 @@ def check_database(db_path: Path = config.DB_PATH) -> ComponentHealth:
         )
 
     try:
-        with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=3.0) as conn:
+        with contextlib.closing(
+            sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True, timeout=3.0)
+        ) as conn:
             cur = conn.cursor()
             cur.execute("SELECT 1")
             cur.fetchone()
@@ -250,7 +253,7 @@ def check_deterministic_engine() -> ComponentHealth:
 def check_gemini_api(verify_network: bool = False, api_key: str | None = None, timeout: float = 3.5) -> ComponentHealth:
     """Verifica a configuração da chave Gemini e, opcionalmente, testa a conectividade real com a API Google GenAI."""
     t0 = time.perf_counter()
-    chave = (api_key or config.get_gemini_api_key() or "").strip()
+    chave = (config.get_gemini_api_key() or "").strip() if api_key is None else api_key.strip()
     modelo = config.get_model_name()
 
     if not chave:
@@ -286,8 +289,12 @@ def check_gemini_api(verify_network: bool = False, api_key: str | None = None, t
         )
 
     # Ping leve na API Google Generative Language (listagem de modelos / metadados sem gastar tokens de geração)
-    url = f"https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key={chave}"
-    req = urllib.request.Request(url, method="GET", headers={"Accept": "application/json"})
+    url = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1"
+    req = urllib.request.Request(
+        url,
+        method="GET",
+        headers={"Accept": "application/json", "x-goog-api-key": chave},
+    )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             http_code = resp.getcode()
@@ -314,6 +321,7 @@ def check_gemini_api(verify_network: bool = False, api_key: str | None = None, t
             message=f"Resposta inesperada da API Gemini (HTTP {http_code})",
             details={
                 "api_key_configured": True,
+                "api_key_masked": key_masked,
                 "model": modelo,
                 "network_verified": True,
                 "endpoint_http_status": http_code,
@@ -337,6 +345,7 @@ def check_gemini_api(verify_network: bool = False, api_key: str | None = None, t
         )
     except Exception as exc:
         latency = (time.perf_counter() - t0) * 1000
+        err_msg = str(exc).replace(chave, "***") if chave else str(exc)
         return ComponentHealth(
             name="API Google Gemini & Agentes CrewAI",
             status="degraded",
@@ -347,7 +356,7 @@ def check_gemini_api(verify_network: bool = False, api_key: str | None = None, t
                 "api_key_masked": key_masked,
                 "model": modelo,
                 "network_verified": True,
-                "error": str(exc),
+                "error": err_msg,
             },
         )
 
