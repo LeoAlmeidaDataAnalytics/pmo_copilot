@@ -9,6 +9,8 @@ são lidos do banco em tempo de execução (`contexto_portfolio`).
 """
 from __future__ import annotations
 
+import contextlib
+import re
 import sqlite3
 from pathlib import Path
 
@@ -135,7 +137,9 @@ def contexto_portfolio(db_path: Path = config.DB_PATH) -> dict[str, str]:
     try:
         if not db_path.exists():
             return padrao
-        with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=2.0) as conn:
+        with contextlib.closing(
+            sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)
+        ) as conn:
             meta = dict(conn.execute("SELECT chave, valor FROM metadados").fetchall())
             n = conn.execute("SELECT COUNT(*) FROM projetos").fetchone()[0]
         return {
@@ -173,7 +177,21 @@ def goal(papel: str) -> str:
     return PAPEIS[papel]["goal"]
 
 
+_TAG_PERGUNTA_RE = re.compile(r"</?\s*pergunta\b[^>]*>", re.IGNORECASE)
+
+
+def sanitizar_texto_usuario(texto: str) -> str:
+    """Remove variações de tags <pergunta>/<\\/pergunta> (inclusive aninhadas) para evitar prompt injection."""
+    atual = texto
+    while True:
+        proximo = _TAG_PERGUNTA_RE.sub("", atual)
+        if proximo == atual:
+            break
+        atual = proximo
+    return atual.strip()
+
+
 def envolver_pergunta(pergunta: str) -> str:
     """Delimita a pergunta do usuário como dado, neutralizando tags de fechamento forjadas."""
-    limpa = pergunta.replace("<pergunta>", "").replace("</pergunta>", "").strip()
+    limpa = sanitizar_texto_usuario(pergunta)
     return f"<pergunta>\n{limpa}\n</pergunta>"

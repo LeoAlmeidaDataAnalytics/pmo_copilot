@@ -6,7 +6,6 @@ com Assistente de IA no topo, cross-filtering dinâmico (estilo PowerBI) entre g
 from __future__ import annotations
 
 import os
-from datetime import datetime
 
 import numpy as np
 import pandas as pd
@@ -150,23 +149,6 @@ st.markdown(
         box-shadow: 0 10px 32px -4px rgba(59, 130, 246, 0.28) !important;
     }
 
-    /* Chips de sugestão abaixo da barra de digitar */
-    .gemini-chips-row button {
-        background-color: rgba(30, 41, 59, 0.65) !important;
-        border: 1px solid rgba(51, 65, 85, 0.85) !important;
-        border-radius: 9999px !important;
-        color: #CBD5E1 !important;
-        font-size: 12.5px !important;
-        font-weight: 500 !important;
-        padding: 6px 14px !important;
-        transition: all 0.18s ease !important;
-    }
-    .gemini-chips-row button:hover {
-        background-color: rgba(51, 65, 85, 0.65) !important;
-        border-color: #60A5FA !important;
-        color: #F8FAFC !important;
-    }
-
     /* Barra de Cross-Filter Estilo PowerBI */
     .powerbi-bar {
         background: linear-gradient(90deg, rgba(59, 130, 246, 0.18) 0%, rgba(30, 41, 59, 0.85) 100%);
@@ -231,6 +213,17 @@ st.markdown(
         background-color: rgba(16, 185, 129, 0.18) !important;
         color: #6EE7B7 !important;
         border: 1px solid rgba(16, 185, 129, 0.45) !important;
+        padding: 3px 10px !important;
+        border-radius: 9999px !important;
+        font-size: 11px !important;
+        font-weight: 600 !important;
+        letter-spacing: 0.03em !important;
+        text-transform: uppercase !important;
+    }
+    .badge-blue {
+        background-color: rgba(59, 130, 246, 0.18) !important;
+        color: #93C5FD !important;
+        border: 1px solid rgba(59, 130, 246, 0.45) !important;
         padding: 3px 10px !important;
         border-radius: 9999px !important;
         font-size: 11px !important;
@@ -467,8 +460,11 @@ with st.sidebar:
             type="password",
             help="Insira a chave da API do Gemini para habilitar os agentes.",
         )
-        if api_key_input:
+        if api_key_input and api_key_input.strip():
             os.environ["GEMINI_API_KEY"] = api_key_input.strip()
+            st.session_state.pop("last_deep_health", None)
+            st.session_state.pop("last_deep_health_key_present", None)
+            st.rerun()
 
     with st.container(border=True):
         st.markdown("##### :material/tune: Filtros Globais")
@@ -487,7 +483,7 @@ with st.sidebar:
 
         busca_termo = st.text_input(
             "Busca rápida (Código, Nome ou PM):",
-            placeholder="Ex: MNS-001, Barragem, Ana...",
+            placeholder="Ex: SAZ-2025-001, Barragem, Ana...",
         )
 
     with st.expander("⚙️ Gerar Novos Dados Sintéticos"):
@@ -507,15 +503,18 @@ with st.sidebar:
     # MONITOR DE SAÚDE (/health) & OBSERVABILIDADE NO FRONTEND
     # ==========================================================================
     verify_net_flag = st.session_state.get("health_verify_net", False)
+    key_present = bool(config.get_gemini_api_key())
+    if st.session_state.get("last_deep_health_key_present") != key_present:
+        st.session_state.pop("last_deep_health", None)
+        st.session_state["last_deep_health_key_present"] = key_present
+
     health_report = health.check_system_health(verify_gemini_network=verify_net_flag)
     if verify_net_flag:
         st.session_state["health_verify_net"] = False
         st.session_state["last_deep_health"] = health_report
+        st.session_state["last_deep_health_key_present"] = key_present
 
     active_health = st.session_state.get("last_deep_health", health_report)
-    # Atualiza sem ping de rede caso a chave tenha acabado de mudar, mantendo ping se já feito
-    if not verify_net_flag and "last_deep_health" not in st.session_state:
-        active_health = health_report
 
     cor_health_map = {
         "healthy": ("#10B981", "rgba(16, 185, 129, 0.16)", "OPERACIONAL (PASS)"),
@@ -599,9 +598,9 @@ if saude_sel != "Todas":
 if busca_termo.strip():
     termo = busca_termo.strip().lower()
     mascara_busca = (
-        df_base["codigo"].str.lower().str.contains(termo, na=False)
-        | df_base["nome"].str.lower().str.contains(termo, na=False)
-        | df_base["pm"].str.lower().str.contains(termo, na=False)
+        df_base["codigo"].str.lower().str.contains(termo, regex=False, na=False)
+        | df_base["nome"].str.lower().str.contains(termo, regex=False, na=False)
+        | df_base["pm"].str.lower().str.contains(termo, regex=False, na=False)
     )
     df_base = df_base[mascara_busca]
 
@@ -719,7 +718,6 @@ with col_gemini:
     prompt_digitado = st.chat_input("Peça ao Gemini PMO Copilot...")
 
     # 2. SUGESTÕES DE PERGUNTAS EMBAIXO DA BARRA DE DIGITAR
-    st.markdown('<div class="gemini-chips-row">', unsafe_allow_html=True)
     chip1, chip2, chip3, chip4 = st.columns(4, gap="small")
     with chip1:
         if st.button("🚩 Tapajós com SPI < 0.9", width="stretch", key="chip_1"):
@@ -733,7 +731,6 @@ with col_gemini:
     with chip4:
         if st.button("💸 Maiores estouros de EAC", width="stretch", key="chip_4"):
             st.session_state["pending_prompt"] = "Quais são os 5 projetos com maior estouro previsto de orçamento total (EAC acima do orçamento total)?"
-    st.markdown("</div>", unsafe_allow_html=True)
 
     # Resolve prompt vindo da barra de digitar ou de clique nas pílulas abaixo
     prompt_ativo = prompt_digitado
@@ -742,7 +739,7 @@ with col_gemini:
 
     if prompt_ativo:
         st.session_state["chat_messages"].append({"role": "user", "content": prompt_ativo})
-        chave_chat = os.getenv("GEMINI_API_KEY", "").strip()
+        chave_chat = config.get_gemini_api_key()
         if not chave_chat:
             st.session_state["chat_messages"].append(
                 {
@@ -750,6 +747,7 @@ with col_gemini:
                     "content": "❌ **GEMINI_API_KEY não configurada.** Insira sua chave na barra lateral esquerda para conversar com o assistente.",
                 }
             )
+            st.rerun()
         else:
             with mensagens_slot:
                 for msg in st.session_state["chat_messages"]:
@@ -857,8 +855,14 @@ with tab_visao:
 
     pct_realizado = float(resumo_geral["pct_realizado"]) if pd.notna(resumo_geral["pct_realizado"]) else 0.0
     variacao_eac = float(resumo_geral["variacao_vs_orcamento_total"])
-    cpi_val = float(resumo_geral["cpi"]) if pd.notna(resumo_geral["cpi"]) else 1.0
-    spi_val = float(resumo_geral["spi"]) if pd.notna(resumo_geral["spi"]) else 1.0
+    cpi_raw = resumo_geral["cpi"]
+    spi_raw = resumo_geral["spi"]
+    cpi_disp = f"{float(cpi_raw):.2f}" if pd.notna(cpi_raw) else "n/d"
+    cpi_delta = f"{float(cpi_raw) - 1.0:+.2f} vs Meta (1.00)" if pd.notna(cpi_raw) else "Sem dados EVM"
+    cpi_delta_color = ("normal" if float(cpi_raw) >= 0.98 else "inverse") if pd.notna(cpi_raw) else "off"
+    spi_disp = f"{float(spi_raw):.2f}" if pd.notna(spi_raw) else "n/d"
+    spi_delta = f"{float(spi_raw) - 1.0:+.2f} vs Meta (1.00)" if pd.notna(spi_raw) else "Sem dados EVM"
+    spi_delta_color = ("normal" if float(spi_raw) >= 0.98 else "inverse") if pd.notna(spi_raw) else "off"
 
     # Linha 1: 6 KPIs Executivos que reagem em tempo real ao clique nos gráficos
     kpi1, kpi2, kpi3, kpi4, kpi5, kpi6 = st.columns(6)
@@ -896,18 +900,18 @@ with tab_visao:
     )
     kpi5.metric(
         "CPI Consolidado",
-        f"{cpi_val:.2f}",
-        delta=f"{cpi_val - 1.0:+.2f} vs Meta (1.00)",
-        delta_color="normal" if cpi_val >= 0.98 else "inverse",
+        cpi_disp,
+        delta=cpi_delta,
+        delta_color=cpi_delta_color,
         chart_data=cpi_hist if len(cpi_hist) > 1 else None,
         chart_type="line",
         help="Cost Performance Index (EV / AC). Acima de 1.0 indica eficiência de custo; abaixo de 1.0 indica estouro.",
     )
     kpi6.metric(
         "SPI Consolidado",
-        f"{spi_val:.2f}",
-        delta=f"{spi_val - 1.0:+.2f} vs Meta (1.00)",
-        delta_color="normal" if spi_val >= 0.98 else "inverse",
+        spi_disp,
+        delta=spi_delta,
+        delta_color=spi_delta_color,
         chart_data=spi_hist if len(spi_hist) > 1 else None,
         chart_type="line",
         help="Schedule Performance Index (EV / PV). Acima de 1.0 indica avanço adiantado; abaixo de 1.0 indica atraso.",
@@ -929,6 +933,7 @@ with tab_visao:
                     "Modo de Alocação",
                     options=["Barras (Complexo)", "Treemap CAPEX"],
                     default="Barras (Complexo)",
+                    required=True,
                     label_visibility="collapsed",
                     key="seg_modo_aloc",
                 )
@@ -1011,6 +1016,7 @@ with tab_visao:
                     "Visão de Distribuição",
                     options=["Semáforo", "Funil FEL", "Por Tipo"],
                     default="Semáforo",
+                    required=True,
                     label_visibility="collapsed",
                     key="seg_visao_dist",
                 )
@@ -1042,7 +1048,7 @@ with tab_visao:
                     hovertemplate="<b>%{label}</b><br>Projetos: %{value} (%{percent})<br>CAPEX: US$ %{customdata[1]:,.0f}<br><i>Clique para filtrar</i><extra></extra>",
                 )
                 fig_dist.add_annotation(
-                    text=f"<b>{len(df_filtrado)}</b><br><span style='font-size:11px;color:#94A3B8'>Ativos</span>",
+                    text=f"<b>{len(df_filtrado)}</b><br><span style='font-size:11px;color:#94A3B8'>Projetos</span>",
                     x=0.5,
                     y=0.5,
                     font=dict(size=18, color="#F8FAFC", family="Inter"),
@@ -1132,12 +1138,13 @@ with tab_visao:
             c_hdr1, c_hdr2 = st.columns([1.3, 1])
             with c_hdr1:
                 st.markdown("##### 📈 Curva S & Desembolso do Escopo Selecionado")
-                st.caption(f"Recalculada dinamicamente para os {len(df_filtrado)} projetos ativos no filtro")
+                st.caption(f"Recalculada dinamicamente para os {len(df_filtrado)} projetos no filtro")
             with c_hdr2:
                 modo_curva = st.segmented_control(
                     "Modo da Curva S",
                     options=["Acumulado (Curva S)", "Desembolso Mensal", "Variações (CV & SV)"],
                     default="Acumulado (Curva S)",
+                    required=True,
                     label_visibility="collapsed",
                     key="seg_modo_curva",
                 )
@@ -1317,6 +1324,7 @@ with tab_semaforo:
                 "Ordenar por:",
                 options=["Score de Risco", "Maior CAPEX", "Pior CPI", "Maior Estouro EAC"],
                 default="Score de Risco",
+                required=True,
                 label_visibility="collapsed",
                 key="seg_ord_tabela",
             )
@@ -1413,12 +1421,13 @@ with tab_semaforo:
             delta=formatar_usd(p_row["contingencia_restante"]),
             delta_color="normal" if p_row["contingencia_restante"] >= 0 else "inverse",
         )
-        cpi_p = float(p_row["cpi"]) if pd.notna(p_row["cpi"]) else 1.0
-        spi_p = float(p_row["spi"]) if pd.notna(p_row["spi"]) else 1.0
+        cpi_p = f"{float(p_row['cpi']):.2f}" if pd.notna(p_row["cpi"]) else "n/d"
+        spi_p = f"{float(p_row['spi']):.2f}" if pd.notna(p_row["spi"]) else "n/d"
+        avanco_p = f"{float(p_row['avanco_fisico']):.0%}" if pd.notna(p_row["avanco_fisico"]) else "n/d"
         col_rx5.metric(
             "Índices CPI / SPI",
-            f"{cpi_p:.2f} / {spi_p:.2f}",
-            delta=f"Avanço: {p_row['avanco_fisico']:.0%}",
+            f"{cpi_p} / {spi_p}",
+            delta=f"Avanço: {avanco_p}",
             delta_color="off",
         )
         col_rx6.metric(
@@ -1468,23 +1477,28 @@ with tab_semaforo:
         with col_mid:
             st.markdown("###### 💧 Decomposição Orçamentária (BAC → EAC)")
             bac_v = float(p_row["orcamento_base"])
-            cont_v = float(p_row["contingencia"])
             tot_v = float(p_row["orcamento_total"])
             estouro_evm = float(p_row["eac"] - p_row["orcamento_base"])
             mud_v = float(p_row["mudancas_aprovadas"])
-            eac_tot_v = float(p_row["eac_total"])
 
             fig_wf = go.Figure(
                 go.Waterfall(
                     orientation="v",
-                    measure=["absolute", "relative", "total", "relative", "relative", "total"],
-                    x=["BAC Base", "+ Conting.", "CAPEX Total", "Desvio EVM", "Mudanças", "EAC Final"],
-                    y=[bac_v, cont_v, tot_v, estouro_evm - cont_v, mud_v, eac_tot_v],
+                    measure=["absolute", "relative", "relative", "total"],
+                    x=["BAC Base", "Desvio EVM", "Mudanças Aprovadas", "EAC Final"],
+                    y=[bac_v, estouro_evm, mud_v, 0],
                     connector={"line": {"color": "#475569", "width": 1.5, "dash": "dot"}},
                     increasing={"marker": {"color": "#EF4444"}},
                     decreasing={"marker": {"color": "#10B981"}},
                     totals={"marker": {"color": "#3B82F6"}},
                 )
+            )
+            fig_wf.add_hline(
+                y=tot_v,
+                line_dash="dash",
+                line_color="#F59E0B",
+                annotation_text=f"CAPEX Total ({formatar_usd(tot_v)})",
+                annotation_position="top left",
             )
             aplicar_tema_plotly(fig_wf, height=285, show_legend=False)
             fig_wf.update_layout(yaxis_title="USD")
@@ -1500,7 +1514,7 @@ with tab_semaforo:
                     cor_badge = (
                         "badge-red"
                         if a["severidade"] == "Crítico"
-                        else ("badge-yellow" if a["severidade"] == "Alto" else "badge-green")
+                        else ("badge-yellow" if a["severidade"] == "Alto" else "badge-blue")
                     )
                     st.markdown(
                         f"<div class='metric-card'>"
@@ -1560,6 +1574,9 @@ with tab_auditoria:
     n_alt = int((achados_filtrados["severidade"] == "Alto").sum())
     total_achados = len(achados_filtrados)
 
+    recall_txt = f"{eval_gab['recall']:.1%}" if pd.notna(eval_gab["recall"]) else "n/d"
+    prec_txt = f"{eval_gab['precisao']:.1%}" if pd.notna(eval_gab["precisao"]) else "n/d"
+
     c_audit1, c_audit2, c_audit3, c_audit4 = st.columns(4)
     c_audit1.metric(
         "Total de Não-Conformidades",
@@ -1569,7 +1586,7 @@ with tab_auditoria:
     )
     c_audit2.metric("Severidade Crítica", f"{n_crit}", delta="Ação imediata comitê", delta_color="inverse" if n_crit > 0 else "off")
     c_audit3.metric("Severidade Alta", f"{n_alt}", delta="Bloqueio de Stage-Gate", delta_color="inverse" if n_alt > 0 else "off")
-    c_audit4.metric("Recall vs Gabarito Mock", f"{eval_gab['recall']:.1%}", delta=f"{eval_gab['detectados']}/{eval_gab['total']} falhas injetadas", delta_color="normal")
+    c_audit4.metric("Recall vs Gabarito Mock", recall_txt, delta=f"{eval_gab['detectados']}/{eval_gab['total']} falhas injetadas", delta_color="normal")
 
     st.space("small")
 
@@ -1695,7 +1712,7 @@ with tab_auditoria:
             st.markdown("##### 🧪 Auditoria Determinística vs Gabarito Oficial (Mock Recall)")
             st.caption(
                 f"Injetados: **{eval_gab['total']}** | Detectados: **{eval_gab['detectados']}** "
-                f"(**{eval_gab['recall']:.1%} recall**) | Precisão: **{eval_gab['precisao']:.1%}**"
+                f"(**{recall_txt} recall**) | Precisão: **{prec_txt}**"
             )
             if not eval_gab["por_regra"].empty:
                 st.dataframe(
@@ -1761,7 +1778,7 @@ with tab_copilot:
                 st.markdown("**📝 Gerente Geral do PMO**")
                 st.caption("Consolida o parecer executivo para o Comitê de Investimentos da MineraSul.")
 
-        chave_atual = os.getenv("GEMINI_API_KEY", "").strip()
+        chave_atual = config.get_gemini_api_key()
 
         col_btn, col_info = st.columns([1.2, 2.8])
         with col_btn:

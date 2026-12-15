@@ -27,6 +27,7 @@ def criar_agente_chat(api_key: str | None = None) -> Agent:
             tools.consultar_projeto,
             tools.listar_riscos_criticos,
             tools.consultar_pm,
+            tools.listar_pms_sobrecarregados,
         ],
         llm=llm,
         verbose=True,
@@ -40,11 +41,12 @@ def responder_pergunta(pergunta: str, historico: list[dict] | None = None, api_k
     contexto_historico = ""
     if historico:
         # Pega as últimas 3 interações para manter o contexto sem estourar tokens
-        ultimas = historico[-4:]
+        ultimas = historico[-6:]
         linhas = []
         for msg in ultimas:
             papel = "Usuário" if msg.get("role") == "user" else "Assistente"
-            linhas.append(f"{papel}: {msg.get('content', '')}")
+            conteudo = prompts.sanitizar_texto_usuario(str(msg.get("content", "")))
+            linhas.append(f"{papel}: {conteudo}")
         contexto_historico = "\nHistórico recente da conversa:\n" + "\n".join(linhas) + "\n---\n"
 
     instrucao = (

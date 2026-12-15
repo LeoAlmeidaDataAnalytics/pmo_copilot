@@ -29,14 +29,17 @@ def get_gemini_api_key() -> str | None:
 
 
 def get_model_name() -> str:
-    return os.getenv("GEMINI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
+    modelo = os.getenv("GEMINI_MODEL", DEFAULT_MODEL).strip()
+    if modelo.startswith("gemini/"):
+        modelo = modelo.removeprefix("gemini/").strip()
+    return modelo or DEFAULT_MODEL
 
 
 def build_llm(api_key: str | None = None, temperature: float = 0.3):
     """Cria o LLM Gemini do CrewAI. Import tardio para não pesar o dashboard."""
     from crewai import LLM
 
-    chave = api_key or get_gemini_api_key()
+    chave = (api_key or "").strip() or get_gemini_api_key()
     if not chave:
         raise ValueError(
             "GEMINI_API_KEY não encontrada. Defina no arquivo .env ou informe na interface."

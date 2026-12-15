@@ -11,6 +11,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import math
 import sqlite3
 from dataclasses import dataclass, field
@@ -579,7 +580,35 @@ def _gerar_projeto(ctx: Contexto, pid: int, unidade: dict, areas: list[str], pro
                 documentos=documentos, problemas=[(codigo, p) for p in problemas])
 
 
-def gerar_portfolio(n_projetos: int = 340, seed: int = 42, taxa_problemas: float = 0.27,
+_COLUNAS_ACUMULADO: dict[str, list[str]] = {
+    "custos_mensais": ["projeto_id", "mes", "pv", "ev", "ac", "ac_opex", "comprometido_acum"],
+    "mudancas": [
+        "projeto_id",
+        "titulo",
+        "impacto_custo",
+        "impacto_prazo_dias",
+        "status",
+        "data_solicitacao",
+        "data_decisao",
+    ],
+    "marcos": ["projeto_id", "nome", "data_planejada", "data_real", "critico"],
+    "riscos": [
+        "projeto_id",
+        "categoria",
+        "titulo",
+        "probabilidade",
+        "impacto",
+        "nivel",
+        "responsavel",
+        "plano_resposta",
+        "status",
+    ],
+    "documentos_gate": ["projeto_id", "documento", "status"],
+    "gabarito": ["codigo", "problema"],
+}
+
+
+def gerar_portfolio(n_projetos: int = 350, seed: int = 42, taxa_problemas: float = 0.27,
                     corte: date = config.DATA_CORTE) -> dict[str, pd.DataFrame]:
     """Gera todas as tabelas do portfólio em memória."""
     ctx = Contexto(rng=np.random.default_rng(seed), corte=corte)
@@ -602,7 +631,12 @@ def gerar_portfolio(n_projetos: int = 340, seed: int = 42, taxa_problemas: float
         acumulado["gabarito"] += [dict(codigo=c, problema=p) for c, p in r["problemas"]]
 
     tabelas = {"unidades": pd.DataFrame(unidades), "programas": pd.DataFrame(programas), "pms": pd.DataFrame(pms)}
-    tabelas.update({k: pd.DataFrame(v) for k, v in acumulado.items()})
+    tabelas.update(
+        {
+            k: pd.DataFrame(v, columns=_COLUNAS_ACUMULADO[k]) if k in _COLUNAS_ACUMULADO else pd.DataFrame(v)
+            for k, v in acumulado.items()
+        }
+    )
     for nome in ("mudancas", "marcos", "riscos"):
         tabelas[nome].insert(0, "id", range(1, len(tabelas[nome]) + 1))
     tabelas["metadados"] = pd.DataFrame([
@@ -618,20 +652,22 @@ def gerar_portfolio(n_projetos: int = 340, seed: int = 42, taxa_problemas: float
 def salvar(tabelas: dict[str, pd.DataFrame], db_path: Path = config.DB_PATH,
            gabarito_path: Path = config.GABARITO_PATH) -> None:
     db_path.parent.mkdir(parents=True, exist_ok=True)
+    gabarito_path.parent.mkdir(parents=True, exist_ok=True)
     if db_path.exists():
         db_path.unlink()
-    with sqlite3.connect(db_path) as conn:
-        for nome, df in tabelas.items():
-            if nome == "gabarito":
-                continue
-            df.to_sql(nome, conn, index=False)
-        conn.execute("CREATE INDEX idx_custos_projeto ON custos_mensais(projeto_id)")
+    with contextlib.closing(sqlite3.connect(db_path)) as conn:
+        with conn:
+            for nome, df in tabelas.items():
+                if nome == "gabarito":
+                    continue
+                df.to_sql(nome, conn, index=False)
+            conn.execute("CREATE INDEX idx_custos_projeto ON custos_mensais(projeto_id)")
     tabelas["gabarito"].to_csv(gabarito_path, index=False)
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Gera a base mock do portfólio de projetos.")
-    parser.add_argument("--n", type=int, default=340, help="quantidade de projetos (padrão: 340)")
+    parser.add_argument("--n", type=int, default=350, help="quantidade de projetos (padrão: 350)")
     parser.add_argument("--seed", type=int, default=42, help="semente aleatória (padrão: 42)")
     parser.add_argument("--taxa-problemas", type=float, default=0.27,
                         help="fração de projetos com problemas injetados (padrão: 0.27)")
