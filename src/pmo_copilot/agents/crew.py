@@ -19,9 +19,9 @@ def _agente(papel: str, llm, ferramentas: list) -> Agent:
     )
 
 
-def montar_equipe_pmo(api_key: str | None = None) -> Crew:
+def montar_equipe_pmo(api_key: str | None = None, model_name: str | None = None) -> Crew:
     """Configura e retorna a Crew de 4 agentes do PMO Copilot com LLM Gemini."""
-    llm = config.build_llm(api_key=api_key)
+    llm = config.build_llm(api_key=api_key, model_name=model_name)
 
     controller = _agente(
         prompts.CONTROLLER, llm,

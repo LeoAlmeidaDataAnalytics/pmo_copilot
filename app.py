@@ -17,6 +17,7 @@ from pmo_copilot import config, domain, health
 from pmo_copilot.analytics import compliance, metrics
 from pmo_copilot.data import repository
 from pmo_copilot.data.generator import gerar_portfolio, salvar
+from pmo_copilot.feedback import MAX_COMMENT_LEN, Feedback, Rating, get_feedback_store, novo_id
 
 # ==============================================================================
 # CONFIGURAÇÃO DA PÁGINA & ESTILIZAÇÃO EXECUTIVA (DEEP SLATE DARK MODE)
@@ -230,6 +231,38 @@ st.markdown(
         font-weight: 600 !important;
         letter-spacing: 0.03em !important;
         text-transform: uppercase !important;
+    }
+
+    /* Caixa discreta de feedback inline com transição suave ao lado dos emojis */
+    @keyframes fbSlideIn {
+        from {
+            opacity: 0;
+            transform: translateX(-10px) scale(0.97);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0) scale(1);
+        }
+    }
+    [class*="st-key-fb_inline_"] {
+        max-width: 390px !important;
+        background: rgba(30, 41, 59, 0.72) !important;
+        border: 1px solid rgba(148, 163, 184, 0.25) !important;
+        border-radius: 10px !important;
+        padding: 2px 6px !important;
+        box-shadow: 0 2px 10px -3px rgba(0, 0, 0, 0.35) !important;
+        animation: fbSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+        transform-origin: left center !important;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+    }
+    [class*="st-key-fb_inline_"]:focus-within {
+        border-color: rgba(96, 165, 250, 0.55) !important;
+        box-shadow: 0 2px 14px -3px rgba(59, 130, 246, 0.25) !important;
+    }
+    [class*="st-key-fb_inline_"] input {
+        font-size: 12.5px !important;
+        padding-top: 4px !important;
+        padding-bottom: 4px !important;
     }
 
     /* Estilização moderna para Abas (Tabs) */
@@ -466,6 +499,21 @@ with st.sidebar:
             st.session_state.pop("last_deep_health_key_present", None)
             st.rerun()
 
+    opcoes_modelo = list(config.AVAILABLE_MODELS)
+    modelo_atual = config.get_model_name()
+    if modelo_atual not in opcoes_modelo:
+        opcoes_modelo.insert(0, modelo_atual)
+    modelo_sel = st.selectbox(
+        "Modelo Gemini:",
+        options=opcoes_modelo,
+        index=opcoes_modelo.index(modelo_atual),
+        help="Em caso de erro 503/429 na API Gemini, o sistema faz fallback automático entre os modelos disponíveis.",
+    )
+    if modelo_sel != modelo_atual:
+        os.environ["GEMINI_MODEL"] = modelo_sel
+        st.session_state.pop("last_deep_health", None)
+        st.rerun()
+
     with st.container(border=True):
         st.markdown("##### :material/tune: Filtros Globais")
 
@@ -686,6 +734,103 @@ st.markdown(
 # Inicializa histórico de conversa (vazio por padrão, igual ao Gemini Web)
 if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = []
+if "chat_session_id" not in st.session_state:
+    st.session_state["chat_session_id"] = novo_id()
+
+
+# ------------------------------------------------------------------------------
+# FEEDBACK 👍/👎 SOBRE AS RESPOSTAS DO AGENTE (persistido via pmo_copilot.feedback)
+# ------------------------------------------------------------------------------
+@st.cache_resource(show_spinner=False)
+def obter_feedback_store():
+    """Store de feedback (SQLite por padrão; troque via FEEDBACK_DB_URL). Retorna None se indisponível."""
+    try:
+        return get_feedback_store()
+    except Exception:
+        return None
+
+
+def _salvar_feedback(msg_id: str, rating: str, comentario: str) -> None:
+    """Persiste o feedback no backend configurado e fecha a caixa inline."""
+    msgs = st.session_state["chat_messages"]
+    idx = next((i for i, m in enumerate(msgs) if m.get("id") == msg_id), None)
+    if idx is None:
+        st.session_state.pop(f"fb_pending_{msg_id}", None)
+        st.rerun()
+    pergunta = next((m["content"] for m in reversed(msgs[:idx]) if m["role"] == "user"), "")
+    store = obter_feedback_store()
+    try:
+        if store is None:
+            raise RuntimeError("banco de feedback indisponível")
+        store.add(
+            Feedback(
+                rating=rating,
+                message_id=msg_id,
+                session_id=st.session_state["chat_session_id"],
+                comment=comentario,
+                question=pergunta,
+                answer=msgs[idx]["content"],
+                model=config.get_model_name(),
+            )
+        )
+        msgs[idx]["feedback"] = rating
+        st.session_state.pop(f"fb_pending_{msg_id}", None)
+        st.toast("Obrigado pelo feedback!", icon="✅")
+    except Exception as exc:
+        st.toast(f"Não foi possível salvar o feedback: {exc}", icon="⚠️")
+    st.rerun()
+
+
+def renderizar_mensagem(msg: dict, com_feedback: bool = True) -> None:
+    """Renderiza uma mensagem do chat; respostas do agente ganham 👍/👎 com caixa discreta ao lado."""
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+        if not (com_feedback and msg["role"] == "assistant" and msg.get("id")):
+            return
+        msg_id = msg["id"]
+        if msg.get("feedback"):
+            emoji = "👍" if msg["feedback"] == Rating.POSITIVE.value else "👎"
+            st.caption(f"✓ Obrigado pelo feedback ({emoji})")
+            return
+
+        pending_key = f"fb_pending_{msg_id}"
+        pendente = st.session_state.get(pending_key)
+        c_up, c_down, c_box, _ = st.columns([0.65, 0.65, 4.7, 4.0], gap="small", vertical_alignment="center")
+
+        if c_up.button(
+            "👍",
+            key=f"fb_up_{msg_id}",
+            help="Resposta útil",
+            type="primary" if pendente == Rating.POSITIVE.value else "tertiary",
+        ):
+            st.session_state[pending_key] = None if pendente == Rating.POSITIVE.value else Rating.POSITIVE.value
+            st.rerun()
+
+        if c_down.button(
+            "👎",
+            key=f"fb_down_{msg_id}",
+            help="Resposta ruim",
+            type="primary" if pendente == Rating.NEGATIVE.value else "tertiary",
+        ):
+            st.session_state[pending_key] = None if pendente == Rating.NEGATIVE.value else Rating.NEGATIVE.value
+            st.rerun()
+
+        if pendente:
+            with c_box:
+                with st.container(key=f"fb_inline_{msg_id}"):
+                    f_in, f_send, f_cancel = st.columns([5.8, 2.0, 0.8], gap="small", vertical_alignment="center")
+                    comentario = f_in.text_input(
+                        "Comentário (opcional)",
+                        max_chars=MAX_COMMENT_LEN,
+                        placeholder="Comentário (opcional)",
+                        label_visibility="collapsed",
+                        key=f"fb_comment_{msg_id}",
+                    )
+                    if f_send.button("Enviar", type="primary", width="stretch", key=f"fb_send_{msg_id}"):
+                        _salvar_feedback(msg_id, pendente, comentario)
+                    if f_cancel.button("✕", width="stretch", key=f"fb_cancel_{msg_id}", help="Cancelar", type="tertiary"):
+                        st.session_state.pop(pending_key, None)
+                        st.rerun()
 
 # Centraliza o bloco do Chat na página principal (estilo Gemini Web)
 _, col_gemini, _ = st.columns([0.12, 0.76, 0.12])
@@ -709,6 +854,7 @@ with col_gemini:
             with st.container(horizontal=True, horizontal_alignment="right"):
                 if st.button(":material/edit_square: Nova conversa", key="btn_limpar_chat", type="tertiary"):
                     st.session_state["chat_messages"] = []
+                    st.session_state["chat_session_id"] = novo_id()
                     st.rerun()
 
     # Container onde as mensagens aparecem (acima da barra de digitar quando há conversa)
@@ -751,10 +897,10 @@ with col_gemini:
         else:
             with mensagens_slot:
                 for msg in st.session_state["chat_messages"]:
-                    with st.chat_message(msg["role"]):
-                        st.markdown(msg["content"])
+                    renderizar_mensagem(msg, com_feedback=False)
                 with st.chat_message("assistant"):
                     with st.spinner("Analisando dados determinísticos do portfólio..."):
+                        resposta_ok = True
                         try:
                             from pmo_copilot.agents.chat import responder_pergunta
                             resposta = responder_pergunta(
@@ -763,8 +909,12 @@ with col_gemini:
                                 api_key=chave_chat,
                             )
                         except Exception as e:
+                            resposta_ok = False
                             resposta = f"⚠️ Ocorreu um erro ao processar sua consulta: `{e}`"
-            st.session_state["chat_messages"].append({"role": "assistant", "content": resposta})
+            nova_msg = {"role": "assistant", "content": resposta}
+            if resposta_ok:
+                nova_msg["id"] = novo_id()  # só respostas reais podem ser avaliadas
+            st.session_state["chat_messages"].append(nova_msg)
             st.rerun()
 
     # Renderiza histórico quando já existe conversa ativa
@@ -774,8 +924,7 @@ with col_gemini:
             box_hist = st.container(height=altura_hist, border=False) if altura_hist else st.container(border=False)
             with box_hist:
                 for msg in st.session_state["chat_messages"]:
-                    with st.chat_message(msg["role"]):
-                        st.markdown(msg["content"])
+                    renderizar_mensagem(msg)
 
 st.space("small")
 

@@ -235,3 +235,37 @@ def test_app_busca_caracteres_especiais_sem_excecao():
         ti = [w for w in at.sidebar.text_input if "Busca" in w.label][0]
         ti.input(termo).run()
         assert len(at.exception) == 0, f"Exceção na busca por {termo!r}: {at.exception}"
+
+
+# ---------------------------------------------------------------------------
+# 8. Fallback automático de modelos (503/429)
+# ---------------------------------------------------------------------------
+def test_fallback_automatico_503_chat_e_config(monkeypatch):
+    from unittest.mock import MagicMock
+    from crewai import LLM
+    from pmo_copilot.agents import chat
+
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.8-flash")
+    candidatos = config.get_candidate_models()
+    assert candidatos[0] == "gemini-3.8-flash"
+    assert "gemini-3.7-flash" in candidatos
+    assert config.is_transient_llm_error(RuntimeError("503 UNAVAILABLE high demand"))
+    assert not config.is_transient_llm_error(ValueError("400 invalid argument"))
+
+    modelos_chamados = []
+
+    def fake_build_llm(api_key=None, temperature=0.3, model_name=None):
+        modelos_chamados.append(model_name)
+        return LLM(model=f"gemini/{model_name or config.get_model_name()}", api_key="fake-key")
+
+    ok_res = MagicMock()
+    ok_res.raw = "Resposta via fallback"
+    side_effects = [RuntimeError("503 UNAVAILABLE"), ok_res]
+
+    with patch("pmo_copilot.config.build_llm", side_effect=fake_build_llm), \
+         patch("crewai.Crew.kickoff", side_effect=side_effects):
+        resp = chat.responder_pergunta("Como está o portfólio?", api_key="fake-key")
+
+    assert resp == "Resposta via fallback"
+    assert modelos_chamados[:2] == ["gemini-3.8-flash", "gemini-3.7-flash"]
+

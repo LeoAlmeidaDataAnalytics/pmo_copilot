@@ -60,7 +60,7 @@ teste/
 ├── README.md                   # Documentação completa do projeto
 ├── AGENTS.md                   # Contexto de projeto para o Antigravity CLI (economiza tokens)
 ├── GEMINI.md                   # Ponte de regras para agentes Gemini
-├── .env                        # Chaves de API (GEMINI_API_KEY, GEMINI_MODEL)
+├── .env                        # Chaves de API e banco de feedback (GEMINI_API_KEY, GEMINI_MODEL, FEEDBACK_DB_URL)
 ├── .streamlit/
 │   └── config.toml             # Tema escuro profissional (Deep Slate + Inter)
 ├── data/
@@ -82,6 +82,12 @@ teste/
 │       ├── analytics/
 │       │   ├── metrics.py      # Fórmulas EVM, agregadores e curva S acumulada
 │       │   └── compliance.py   # Motor de auditoria das 16 regras e semáforo
+│       ├── feedback/
+│       │   ├── models.py       # Dataclass Feedback e enum Rating (positive/negative)
+│       │   ├── base.py         # Contrato abstrato FeedbackStore (plugável)
+│       │   ├── sqlite_store.py # Backend padrão SQLite (data/feedback.db)
+│       │   ├── sqlalchemy_store.py # Backend genérico SQLAlchemy (Postgres/MySQL/etc.)
+│       │   └── factory.py      # Fábrica por URL (FEEDBACK_DB_URL) e register_backend
 │       └── agents/
 │           ├── tools.py        # Ferramentas CrewAI determinísticas
 │           ├── crew.py         # Montagem da equipe de 4 agentes especializados
@@ -90,8 +96,10 @@ teste/
     ├── test_analytics.py       # Testes unitários de EVM e consistência contábil
     ├── test_compliance.py      # Testes de auditoria e recall contra o gabarito mock
     ├── test_chat.py            # Testes do agente conversacional
+    ├── test_feedback.py        # Testes da persistência de feedback e conectores
     ├── test_health.py          # Testes dos health checks (liveness, motor EVM, banco, agregação)
     ├── test_prompts.py         # Testes dos system prompts e da Crew de 4 agentes
+    ├── test_regressions.py     # Testes de regressão de segurança, runtime e UI
     └── test_reporting.py       # Testes do validador anti-alucinação de códigos
 ```
 
