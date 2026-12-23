@@ -231,6 +231,9 @@ def test_app_busca_caracteres_especiais_sem_excecao():
     at = AppTest.from_file(config.ROOT_DIR / "app.py", default_timeout=15).run()
     assert len(at.exception) == 0
 
+    at.switch_page("app_pages/dashboard.py").run()
+    assert len(at.exception) == 0
+
     for termo in ("+40", "(lote"):
         ti = [w for w in at.sidebar.text_input if "Busca" in w.label][0]
         ti.input(termo).run()

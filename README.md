@@ -39,13 +39,14 @@ MineraSul S.A. (>300 Projetos Mock — ~US$ 14.5 Bi)
        │
        ▼
 ┌────────────────────────────────────────────────────────┐
-│  Interface Executiva AI-First (app.py — Dark Mode)     │
-│  - ✦ Topo: Chat estilo Gemini Web (Input + Sugestões)  │
-│  - ⚡ Cross-Filtering Dinâmico entre Gráficos (PowerBI) │
-│  - 📊 Aba 1: Painel Executivo, Curva S & Quadrante EVM │
-│  - 🚦 Aba 2: Semáforo, Waterfall & Raio-X por Clique   │
-│  - 🔍 Aba 3: Auditoria Stage-Gate & Matriz Riscos 5×5  │
-│  - 📑 Aba 4: Relatório Executivo CrewAI (.md)          │
+│  Interface Executiva Multipage (app.py — Dark Mode)    │
+│  - ✦ Página 1 (Assistente): Chat limpo Gemini App +    │
+│      conversas salvas na sidebar + feedback 👍/👎      │
+│  - 📊 Página 2 (Painel & Relatórios):                  │
+│      • Cross-Filtering PowerBI, Curva S & Quadrante    │
+│      • Semáforo, Waterfall & Raio-X por Clique         │
+│      • Auditoria Stage-Gate & Matriz Riscos 5×5        │
+│      • Relatório Executivo Autônomo CrewAI (.md)       │
 └────────────────────────────────────────────────────────┘
 ```
 
@@ -55,7 +56,10 @@ MineraSul S.A. (>300 Projetos Mock — ~US$ 14.5 Bi)
 
 ```
 teste/
-├── app.py                      # Aplicação web Streamlit (AI-First + Cross-Filtering PowerBI)
+├── app.py                      # Entrypoint multipage Streamlit (st.navigation + tema/CSS global)
+├── app_pages/
+│   ├── chat.py                 # Página 1 (padrão): Assistente Gemini App + conversas salvas + ⚙️
+│   └── dashboard.py            # Página 2: Painel PowerBI, Raio-X, Auditoria 5×5 e Relatórios CrewAI
 ├── pyproject.toml              # Empacotamento profissional (Python >=3.10)
 ├── README.md                   # Documentação completa do projeto
 ├── AGENTS.md                   # Contexto de projeto para o Antigravity CLI (economiza tokens)
@@ -70,7 +74,7 @@ teste/
 ├── src/
 │   └── pmo_copilot/
 │       ├── __init__.py
-│       ├── config.py           # Configurações de caminhos e inicialização do Gemini
+│       ├── config.py           # Configurações de caminhos, fallback de modelos e inicialização do Gemini
 │       ├── domain.py           # Regras de conformidade, limites, matriz de risco e fases FEL
 │       ├── reporting.py        # Montagem do relatório e validador anti-alucinação
 │       ├── health.py           # Health checks (liveness/readiness/deep): SQLite, motor EVM, Gemini, I/O
@@ -82,6 +86,9 @@ teste/
 │       ├── analytics/
 │       │   ├── metrics.py      # Fórmulas EVM, agregadores e curva S acumulada
 │       │   └── compliance.py   # Motor de auditoria das 16 regras e semáforo
+│       ├── conversations/
+│       │   ├── models.py       # Dataclass Conversation e geração de título automático
+│       │   └── sqlite_store.py # Persistência local de conversas salvas (data/conversations.db)
 │       ├── feedback/
 │       │   ├── models.py       # Dataclass Feedback e enum Rating (positive/negative)
 │       │   ├── base.py         # Contrato abstrato FeedbackStore (plugável)
@@ -96,6 +103,7 @@ teste/
     ├── test_analytics.py       # Testes unitários de EVM e consistência contábil
     ├── test_compliance.py      # Testes de auditoria e recall contra o gabarito mock
     ├── test_chat.py            # Testes do agente conversacional
+    ├── test_conversations.py   # Testes de conversas salvas e navegação multipage
     ├── test_feedback.py        # Testes da persistência de feedback e conectores
     ├── test_health.py          # Testes dos health checks (liveness, motor EVM, banco, agregação)
     ├── test_prompts.py         # Testes dos system prompts e da Crew de 4 agentes
@@ -118,11 +126,9 @@ streamlit run app.py
 ```
 Acesse no seu navegador: `http://localhost:8501`.
 
-No dashboard você pode:
-- **Conversar com o Assistente no Topo (Estilo Gemini Web):** Barra de digitar centralizada com chips de perguntas sugeridas logo abaixo (*"Tapajós com SPI < 0.9"*, *"Riscos críticos sem dono"*, *"PMs sobrecarregados"*, *"Maiores estouros de EAC"*).
-- **Usar Cross-Filtering Dinâmico (Estilo PowerBI):** Clicar em qualquer barra de complexo, fatia do semáforo, etapa do funil FEL, categoria de auditoria ou selecionar bolhas no Quadrante EVM (`CPI × SPI`) para filtrar instantaneamente todos os outros gráficos, KPIs e Curva S.
-- **Inspecionar o Raio-X por Clique:** Clicar em qualquer linha da tabela de projetos na Aba 2 para atualizar na hora a Curva S individual, a decomposição orçamentária Waterfall (`BAC → EAC`), achados de auditoria, riscos, documentos FEL e marcos.
-- **Auditar Stage-Gate & Matriz de Riscos 5×5:** Analisar o Heatmap `Probabilidade × Impacto`, ranking das 16 regras e validação de 100% de recall contra o gabarito mock.
+No app você pode:
+- **Conversar com o Assistente (Página 1 — estilo Gemini App):** Interface limpa dedicada à conversa (`✦ Olá, como posso lhe ajudar?`), barra de digitar arredondada, chips de perguntas sugeridas, avaliação inline `👍`/`👎` com comentário opcional, **conversas salvas** na barra lateral esquerda e configurações discretas no ícone de engrenagem (`⚙️`).
+- **Acessar Gráficos e Relatórios (Página 2 — Painel & Relatórios no menu esquerdo):** Cross-Filtering Dinâmico estilo PowerBI, Curva S, Quadrante EVM (`CPI × SPI`), Semáforo & Raio-X por clique (Waterfall `BAC → EAC`), Auditoria Stage-Gate & Matriz de Riscos 5×5 e Geração de Relatórios Autônomos (CrewAI).
 - **Gerar Relatórios Autônomos (CrewAI):** Acionar a equipe de 4 agentes para produzir o parecer executivo completo com download imediato em `.md`.
 
 ### 3. Gerar Relatório Executivo via Terminal

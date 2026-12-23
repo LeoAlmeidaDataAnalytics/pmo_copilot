@@ -14,6 +14,7 @@ DATA_DIR = ROOT_DIR / "data"
 REPORTS_DIR = ROOT_DIR / "reports"
 DB_PATH = DATA_DIR / "portfolio.db"
 GABARITO_PATH = DATA_DIR / "gabarito.csv"
+CONVERSATIONS_DB_PATH = DATA_DIR / "conversations.db"
 
 load_dotenv(ENV_PATH)
 
