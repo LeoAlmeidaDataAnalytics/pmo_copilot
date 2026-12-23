@@ -31,16 +31,16 @@
 ---
 
 ## 🗂️ Estrutura do Código e Módulos
-- **`app.py`:** Dashboard executivo principal em Streamlit (AI-First + Cross-Filtering estilo PowerBI):
-  - **Topo da Página Principal (Assistente Gemini Web):** Saudação minimalista em gradiente (`✦ Olá, Executivo do PMO`), barra de digitar em formato pílula (`st.chat_input`) centralizada e 4 chips de perguntas sugeridas posicionados **abaixo** da barra de digitar.
-  - **Barra de Status Cross-Filter (PowerBI):** Exibe chips ativos quando qualquer elemento de gráfico é clicado e botão `🔄 Limpar Seleção dos Gráficos`.
-  - **4 Abas Analíticas Abaixo do Assistente:**
+- **`app.py` + `app_pages/`:** Aplicação multipage em Streamlit (`st.navigation` na sidebar esquerda):
+  - **`app.py`:** Entrypoint com `st.set_page_config`, tema/CSS global Deep Slate e navegação entre páginas.
+  - **`app_pages/chat.py` (Página 1 — padrão, estilo Gemini App):** Interface limpa dedicada à conversa (`✦ Olá, como posso lhe ajudar?`), input arredondado, chips de sugestão (somem após iniciar), avaliação inline compacta `👍`/`👎` com transição suave, **conversas salvas** na sidebar esquerda (com exclusão) e configurações discretas no ícone de engrenagem (`:material/settings:`).
+  - **`app_pages/dashboard.py` (Página 2 — Painel & Relatórios):** Filtros globais e `/health` na sidebar (somente nessa página), Barra de Status Cross-Filter (PowerBI) e 4 abas analíticas:
     1. *Painel Executivo Interativo (PowerBI):* 6 KPIs com sparklines e deltas, Alocação por Complexo clicável (`Barras` ou `Treemap`), Distribuição clicável (`Semáforo`, `Funil FEL`, `Por Tipo`), Curva S multi-modo (`Acumulado`, `Desembolso Mensal`, `Variações CV & SV`) e Matriz de Quadrantes EVM (`CPI × SPI`) com suporte a clique, Box e Lasso select.
     2. *Semáforo & Raio-X de Projetos:* Tabela interativa com seleção de linha (`on_select="rerun"`), ordenação rápida, Curva S individual, gráfico Waterfall (`BAC → EAC`), cartões de achados, riscos abertos, checklist FEL e marcos (milestones).
     3. *Auditoria Stage-Gate & Matriz 5×5:* Violações por categoria/severidade clicáveis, Matriz de Riscos Corporativa 5×5 (Heatmap `Probabilidade × Impacto`), ranking clicável das 16 regras oficiais, validação de recall vs gabarito mock (100% de recall em 115 falhas injetadas) e matriz completa de não-conformidades.
     4. *Relatório Executivo Autônomo (CrewAI):* Geração autônoma com equipe de 4 agentes e download de relatórios salvos em `reports/`.
 - **`src/pmo_copilot/`:**
-  - `config.py`: Gestão de caminhos (`DATA_DIR`, `REPORTS_DIR`, `DB_PATH`) e carregamento de chaves (`GEMINI_API_KEY`).
+  - `config.py`: Gestão de caminhos (`DATA_DIR`, `REPORTS_DIR`, `DB_PATH`, `CONVERSATIONS_DB_PATH`), fallback de modelos Gemini (`AVAILABLE_MODELS`) e carregamento de chaves (`GEMINI_API_KEY`).
   - `domain.py`: Constantes, fases FEL, enumerações de risco e catálogo oficial das 16 regras de auditoria.
   - `data/generator.py`: Gerador sintético de 350 projetos, curvas temporais S, riscos e documentos com injeção de falhas conhecidas.
   - `data/repository.py`: Acesso ao banco de dados relacional SQLite (`data/portfolio.db`).
@@ -51,17 +51,18 @@
   - `agents/tools.py`: Ferramentas estruturadas (`@tool`) para CrewAI consumirem o motor determinístico.
   - `prompts.py`: Fonte única dos system prompts (blocos: identidade, Regra de Ouro, escopo/recusa, segurança anti-injeção, estilo didático) compostos por papel; contexto real (empresa, corte, nº de projetos) lido do banco.
   - `agents/crew.py`: Definição dos 4 agentes CrewAI (Controller CAPEX, Auditor Stage-Gate, Especialista em Riscos, Gerente Geral PMO).
-  - `agents/chat.py`: Orquestrador conversacional do chat com injeção de contexto estruturado.
+  - `agents/chat.py`: Orquestrador conversacional do chat com injeção de contexto estruturado e fallback automático de modelos (503/429).
+  - `conversations/`: Persistência local SQLite das conversas salvas do chat (`data/conversations.db`).
   - `feedback/`: Persistência de avaliações (👍/👎 + comentário opcional) das respostas do chat com contrato abstrato (`FeedbackStore`), backend padrão SQLite (`data/feedback.db`), backend genérico SQLAlchemy (`SQLAlchemyFeedbackStore`) e fábrica configurável via `FEEDBACK_DB_URL`.
   - `cli.py`: Ponto de entrada CLI para geração de relatórios sem interface web.
-- **`tests/`:** Suíte completa de testes unitários cobrindo analytics, compliance, chat, reporting, health, prompts, regressões e feedback.
+- **`tests/`:** Suíte completa de testes unitários cobrindo analytics, compliance, chat, conversations, feedback, health, prompts, regressões e reporting.
 - **`.streamlit/config.toml`:** Configuração padrão do Tema Escuro (*Dark Mode* / Deep Slate) com fonte Inter nativa.
 
 ---
 
 ## 🎨 Diretrizes de UI / Streamlit
 1. **Tema Noturno Obrigatório:** Cores de fundo `#0F172A` (background) e `#1E293B` (secondary), texto `#F1F5F9`, bordas `#334155`.
-2. **Chat Estilo Gemini Web no Topo:** O chat conversacional fica sempre no topo da página principal, sem borda pesada, com barra de digitar arredondada e pílulas de sugestão abaixo da barra.
+2. **Página Inicial Limpa Estilo Gemini App (`app_pages/chat.py`):** Somente a conversa na área principal, conversas salvas na barra lateral esquerda, ícone discreto de engrenagem para configurações e acesso aos gráficos/relatórios via menu lateral (`Painel & Relatórios`).
 3. **Gráficos Plotly & Cross-Filtering (PowerBI):** Todos os gráficos devem conter `template="plotly_dark"`, fundos transparentes `paper_bgcolor="rgba(0,0,0,0)"`, `plot_bgcolor="rgba(0,0,0,0)"`, fontes `Inter` e suporte a seleção interativa (`on_select="rerun"`) para filtrar os demais visuais dinamicamente.
 4. **Depreciações:** NUNCA utilizar `use_container_width=True`. Utilizar `width="stretch"` ou a nova API nativa do Streamlit.
 5. **Segurança de API Key:** A chave `GEMINI_API_KEY` nunca deve ser exibida em texto aberto no front-end. Utilizar campo de senha `type="password"` ou carregar de `.env`.
