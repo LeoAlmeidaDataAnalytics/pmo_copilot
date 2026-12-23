@@ -11,9 +11,9 @@ from pmo_copilot import config, prompts
 from pmo_copilot.agents import tools
 
 
-def criar_agente_chat(api_key: str | None = None) -> Agent:
+def criar_agente_chat(api_key: str | None = None, model_name: str | None = None) -> Agent:
     """Cria o agente conversacional especialista em portfólio (system prompt vem de `prompts.py`)."""
-    llm = config.build_llm(api_key=api_key, temperature=0.2)
+    llm = config.build_llm(api_key=api_key, temperature=0.2, model_name=model_name)
 
     return Agent(
         role=prompts.role(prompts.CHAT),
@@ -34,10 +34,13 @@ def criar_agente_chat(api_key: str | None = None) -> Agent:
     )
 
 
-def responder_pergunta(pergunta: str, historico: list[dict] | None = None, api_key: str | None = None) -> str:
+def responder_pergunta(
+    pergunta: str,
+    historico: list[dict] | None = None,
+    api_key: str | None = None,
+    model_name: str | None = None,
+) -> str:
     """Processa uma pergunta do usuário (com contexto de histórico) e retorna a resposta fundamentada."""
-    agente = criar_agente_chat(api_key=api_key)
-
     contexto_historico = ""
     if historico:
         # Pega as últimas 3 interações para manter o contexto sem estourar tokens
@@ -60,18 +63,24 @@ def responder_pergunta(pergunta: str, historico: list[dict] | None = None, api_k
         "5. Se nenhuma informação for encontrada, diga claramente que não há registros com os critérios informados."
     )
 
-    tarefa = Task(
-        description=instrucao,
-        expected_output="Resposta clara, objetiva e estruturada em Markdown, fundamentada exclusivamente nos dados das ferramentas.",
-        agent=agente,
-    )
-
-    crew = Crew(
-        agents=[agente],
-        tasks=[tarefa],
-        process=Process.sequential,
-        verbose=False,
-    )
-
-    resultado = crew.kickoff()
-    return getattr(resultado, "raw", str(resultado))
+    candidatos = config.get_candidate_models(model_name)
+    for idx, modelo in enumerate(candidatos):
+        agente = criar_agente_chat(api_key=api_key, model_name=modelo)
+        tarefa = Task(
+            description=instrucao,
+            expected_output="Resposta clara, objetiva e estruturada em Markdown, fundamentada exclusivamente nos dados das ferramentas.",
+            agent=agente,
+        )
+        crew = Crew(
+            agents=[agente],
+            tasks=[tarefa],
+            process=Process.sequential,
+            verbose=False,
+        )
+        try:
+            resultado = crew.kickoff()
+            return getattr(resultado, "raw", str(resultado))
+        except Exception as exc:
+            if config.is_transient_llm_error(exc) and idx < len(candidatos) - 1:
+                continue
+            raise

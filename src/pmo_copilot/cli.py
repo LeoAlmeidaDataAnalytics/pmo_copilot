@@ -11,13 +11,22 @@ from pmo_copilot.analytics import compliance, metrics
 from pmo_copilot.data import repository
 
 
-def gerar_relatorio_executivo(api_key: str | None = None) -> Path:
+def gerar_relatorio_executivo(api_key: str | None = None, model_name: str | None = None) -> Path:
     """Executa a Crew, monta o relatório (números em Python + análise da IA) e salva em Markdown."""
     config.REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
     print("🚀 Iniciando PMO Copilot — Equipe de Agentes de Governança e Portfólio...")
-    crew = montar_equipe_pmo(api_key=api_key)
-    resultado = crew.kickoff()
+    candidatos = config.get_candidate_models(model_name)
+    resultado = None
+    for idx, modelo in enumerate(candidatos):
+        try:
+            crew = montar_equipe_pmo(api_key=api_key, model_name=modelo)
+            resultado = crew.kickoff()
+            break
+        except Exception as exc:
+            if config.is_transient_llm_error(exc) and idx < len(candidatos) - 1:
+                continue
+            raise
     narrativa = getattr(resultado, "raw", str(resultado))
 
     port = repository.carregar_portfolio()

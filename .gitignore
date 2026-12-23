@@ -4,6 +4,12 @@
 !.env.example
 .streamlit/secrets.toml
 
+# Feedback e conversas salvas (dados locais, não versionar)
+data/feedback.db
+data/feedback.db-journal
+data/conversations.db
+data/conversations.db-journal
+
 # Ambiente virtual Python
 .venv/
 .venv
