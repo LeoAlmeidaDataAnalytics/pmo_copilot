@@ -21,6 +21,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest"]
+# Backend genérico de feedback (PostgreSQL, MySQL, ...). Instale também o driver do banco.
+db = ["sqlalchemy>=2.0"]
 
 [project.scripts]
 pmo-gerar-dados = "pmo_copilot.data.generator:main"

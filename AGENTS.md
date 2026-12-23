@@ -4,6 +4,14 @@
 
 ---
 
+## 🚫 Governança de Git (Obrigatório)
+> **NUNCA execute operações de escrita ou sincronização no Git sem autorização explícita do usuário.**
+- **Proibido sem ordem ou confirmação prévia:** criar branch (`git branch`, `git checkout -b`), fazer `commit`, `push`, `pull`, `fetch`, `merge`, `rebase`, `stash` ou trocar de branch (`git checkout`/`switch`).
+- **Permitido sem pedir permissão:** apenas leitura de estado local (`git status`, `git diff`, `git log`).
+- Ao concluir uma tarefa, informe o que foi alterado e **aguarde o usuário autorizar** qualquer operação de Git.
+
+---
+
 ## 🏢 Domínio e Contexto do Projeto
 - **Empresa:** MineraSul S.A. (Mineradora multinacional fictícia com complexos em Tapajós, Serra Azul, Carajás Norte, Unidade Andina e Minas Centrais).
 - **Portfólio:** 350 projetos de capital (CAPEX) totalizando ~US$ 14,5 Bilhões em moeda estrangeira (**sempre USD**).
@@ -44,8 +52,9 @@
   - `prompts.py`: Fonte única dos system prompts (blocos: identidade, Regra de Ouro, escopo/recusa, segurança anti-injeção, estilo didático) compostos por papel; contexto real (empresa, corte, nº de projetos) lido do banco.
   - `agents/crew.py`: Definição dos 4 agentes CrewAI (Controller CAPEX, Auditor Stage-Gate, Especialista em Riscos, Gerente Geral PMO).
   - `agents/chat.py`: Orquestrador conversacional do chat com injeção de contexto estruturado.
+  - `feedback/`: Persistência de avaliações (👍/👎 + comentário opcional) das respostas do chat com contrato abstrato (`FeedbackStore`), backend padrão SQLite (`data/feedback.db`), backend genérico SQLAlchemy (`SQLAlchemyFeedbackStore`) e fábrica configurável via `FEEDBACK_DB_URL`.
   - `cli.py`: Ponto de entrada CLI para geração de relatórios sem interface web.
-- **`tests/`:** Suíte completa com 23 testes unitários cobrindo analytics, compliance, chat, reporting, health e prompts.
+- **`tests/`:** Suíte completa de testes unitários cobrindo analytics, compliance, chat, reporting, health, prompts, regressões e feedback.
 - **`.streamlit/config.toml`:** Configuração padrão do Tema Escuro (*Dark Mode* / Deep Slate) com fonte Inter nativa.
 
 ---
