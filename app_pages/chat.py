@@ -191,86 +191,92 @@ with st.sidebar:
                     _iniciar_nova_conversa()
                 st.rerun()
 
-    st.divider()
-    with st.popover("", icon=":material/settings:", type="tertiary", help="Configurações"):
-        chave_ok = bool(config.get_gemini_api_key())
-        if chave_ok:
-            st.caption(":green[●] **GEMINI_API_KEY** configurada")
-        else:
-            st.warning("Chave Gemini não configurada no `.env`")
-            api_key_in = st.text_input(
-                "Inserir Chave Gemini",
-                type="password",
-                help="Insira a chave da API do Gemini para habilitar o assistente.",
-                key="chat_api_key_input",
+    with st.container(key="sidebar_settings_footer"):
+        with st.popover("", icon=":material/settings:", type="tertiary", help="Configurações"):
+            chave_ok = bool(config.get_gemini_api_key())
+            if chave_ok:
+                st.caption(":green[●] **GEMINI_API_KEY** configurada")
+            else:
+                st.warning("Chave Gemini não configurada no `.env`")
+                api_key_in = st.text_input(
+                    "Inserir Chave Gemini",
+                    type="password",
+                    help="Insira a chave da API do Gemini para habilitar o assistente.",
+                    key="chat_api_key_input",
+                )
+                if api_key_in and api_key_in.strip():
+                    os.environ["GEMINI_API_KEY"] = api_key_in.strip()
+                    st.session_state.pop("last_deep_health", None)
+                    st.rerun()
+
+            opcoes_modelo = list(config.AVAILABLE_MODELS)
+            modelo_atual = config.get_model_name()
+            if modelo_atual not in opcoes_modelo:
+                opcoes_modelo.insert(0, modelo_atual)
+            modelo_sel = st.selectbox(
+                "Modelo Gemini",
+                options=opcoes_modelo,
+                index=opcoes_modelo.index(modelo_atual),
+                help="Fallback automático em caso de erro 503/429.",
+                key="chat_model_select",
             )
-            if api_key_in and api_key_in.strip():
-                os.environ["GEMINI_API_KEY"] = api_key_in.strip()
+            if modelo_sel != modelo_atual:
+                os.environ["GEMINI_MODEL"] = modelo_sel
                 st.session_state.pop("last_deep_health", None)
                 st.rerun()
 
-        opcoes_modelo = list(config.AVAILABLE_MODELS)
-        modelo_atual = config.get_model_name()
-        if modelo_atual not in opcoes_modelo:
-            opcoes_modelo.insert(0, modelo_atual)
-        modelo_sel = st.selectbox(
-            "Modelo Gemini",
-            options=opcoes_modelo,
-            index=opcoes_modelo.index(modelo_atual),
-            help="Fallback automático em caso de erro 503/429.",
-            key="chat_model_select",
-        )
-        if modelo_sel != modelo_atual:
-            os.environ["GEMINI_MODEL"] = modelo_sel
-            st.session_state.pop("last_deep_health", None)
-            st.rerun()
-
-        st.divider()
-        verify_net = st.session_state.pop("chat_health_verify_net", False)
-        rel_saude = health.check_system_health(verify_gemini_network=verify_net)
-        if verify_net:
-            st.session_state["last_deep_health"] = rel_saude
-        saude_ativa = st.session_state.get("last_deep_health", rel_saude)
-        dot = "🟢" if saude_ativa.status == "healthy" else ("🟡" if saude_ativa.status == "degraded" else "🔴")
-        st.caption(f"{dot} `/health`: **{saude_ativa.rfc_status.upper()}** ({saude_ativa.total_latency_ms:.0f} ms)")
-        if st.button(":material/network_ping: Testar rede Gemini", width="stretch", key="btn_chat_ping"):
-            st.session_state["chat_health_verify_net"] = True
-            st.rerun()
+            st.divider()
+            verify_net = st.session_state.pop("chat_health_verify_net", False)
+            rel_saude = health.check_system_health(verify_gemini_network=verify_net)
+            if verify_net:
+                st.session_state["last_deep_health"] = rel_saude
+            saude_ativa = st.session_state.get("last_deep_health", rel_saude)
+            dot = "🟢" if saude_ativa.status == "healthy" else ("🟡" if saude_ativa.status == "degraded" else "🔴")
+            st.caption(f"{dot} `/health`: **{saude_ativa.rfc_status.upper()}** ({saude_ativa.total_latency_ms:.0f} ms)")
+            if st.button(":material/network_ping: Testar rede Gemini", width="stretch", key="btn_chat_ping"):
+                st.session_state["chat_health_verify_net"] = True
+                st.rerun()
 
 
 # ==============================================================================
 # ÁREA PRINCIPAL — SOMENTE CONVERSA ESTILO GEMINI APP
 # ==============================================================================
+SUGESTOES_CHAT = [
+    ("🚩 Tapajós com SPI < 0.9", "Quais projetos do Complexo Tapajós estão com SPI abaixo de 0.9?"),
+    ("⚠️ Riscos críticos sem dono", "Liste os riscos de nível Crítico ou Alto que ainda estão sem responsável definido."),
+    ("👤 PMs sobrecarregados", "Existem gerentes de projetos (PMs) sobrecarregados com mais de 6 projetos ativos? Destaque a situação deles."),
+    ("💸 Maiores estouros de EAC", "Quais são os 5 projetos com maior estouro previsto de orçamento total (EAC acima do orçamento total)?"),
+    ("📊 Resumo geral do portfólio", "Faça um resumo executivo dos KPIs gerais do portfólio (CAPEX, CPI, SPI e semáforo)."),
+    ("🧟 Projetos zumbis em execução", "Quais projetos em execução estão sem lançamentos (projetos zumbis) e qual o impacto deles?"),
+    ("📋 Projetos sem baseline aprovada", "Quais projetos em implantação estão sem baseline aprovada?"),
+    ("🏭 Desempenho por complexo", "Compare o desempenho (CAPEX, CPI, SPI e projetos críticos) entre os complexos da MineraSul."),
+]
+
 mensagens = st.session_state["chat_messages"]
 prompt_digitado = None
 
 if not mensagens:
-    st.space("large")
-    _, col_gemini, _ = st.columns([0.14, 0.72, 0.14])
+    st.space("medium")
+    _, col_gemini, _ = st.columns([0.10, 0.80, 0.10])
     with col_gemini:
         st.markdown(
             """
             <div class="gemini-web-wrap">
-                <div class="gemini-greeting">✦ Olá, como posso lhe ajudar?</div>
+                <div class="gemini-greeting"><span class="gemini-sparkle">✦</span>Olá, como posso lhe ajudar?</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
         prompt_digitado = st.chat_input("Peça ao Gemini PMO Copilot...")
 
-        chip1, chip2, chip3, chip4 = st.columns(4, gap="small")
-        with chip1:
-            if st.button("🚩 Tapajós com SPI < 0.9", width="stretch", key="chip_1"):
-                st.session_state["pending_prompt"] = "Quais projetos do Complexo Tapajós estão com SPI abaixo de 0.9?"
-        with chip2:
-            if st.button("⚠️ Riscos críticos sem dono", width="stretch", key="chip_2"):
-                st.session_state["pending_prompt"] = "Liste os riscos de nível Crítico ou Alto que ainda estão sem responsável definido."
-        with chip3:
-            if st.button("👤 PMs sobrecarregados", width="stretch", key="chip_3"):
-                st.session_state["pending_prompt"] = "Existem gerentes de projetos (PMs) sobrecarregados com mais de 6 projetos ativos? Destaque a situação deles."
-        with chip4:
-            if st.button("💸 Maiores estouros de EAC", width="stretch", key="chip_4"):
-                st.session_state["pending_prompt"] = "Quais são os 5 projetos com maior estouro previsto de orçamento total (EAC acima do orçamento total)?"
+        with st.container(key="gemini_prompt_chips"):
+            for linha_idx in range(0, len(SUGESTOES_CHAT), 4):
+                cols_chips = st.columns(4, gap="small")
+                for offset, (rotulo, texto_prompt) in enumerate(SUGESTOES_CHAT[linha_idx : linha_idx + 4]):
+                    chip_num = linha_idx + offset + 1
+                    with cols_chips[offset]:
+                        if st.button(rotulo, width="stretch", key=f"chip_{chip_num}", wrap=True):
+                            st.session_state["pending_prompt"] = texto_prompt
 else:
     _, col_gemini, _ = st.columns([0.12, 0.76, 0.12])
     with col_gemini:

@@ -66,7 +66,7 @@ teste/
 ├── GEMINI.md                   # Ponte de regras para agentes Gemini
 ├── .env                        # Chaves de API e banco de feedback (GEMINI_API_KEY, GEMINI_MODEL, FEEDBACK_DB_URL)
 ├── .streamlit/
-│   └── config.toml             # Tema escuro profissional (Deep Slate + Inter)
+│   └── config.toml             # Tema escuro estilo Gemini Web (#131314 / #1E1F20 + Inter)
 ├── data/
 │   ├── portfolio.db            # Banco SQLite com tabelas relacionais do portfólio
 │   └── gabarito.csv            # Gabarito de falhas injetadas (Recall de 100%)
@@ -127,7 +127,7 @@ streamlit run app.py
 Acesse no seu navegador: `http://localhost:8501`.
 
 No app você pode:
-- **Conversar com o Assistente (Página 1 — estilo Gemini App):** Interface limpa dedicada à conversa (`✦ Olá, como posso lhe ajudar?`), barra de digitar arredondada, chips de perguntas sugeridas, avaliação inline `👍`/`👎` com comentário opcional, **conversas salvas** na barra lateral esquerda e configurações discretas no ícone de engrenagem (`⚙️`).
+- **Conversar com o Assistente (Página 1 — estilo Gemini App):** Fundo preto/grafite (`#131314`), interface limpa dedicada à conversa (`✦ Olá, como posso lhe ajudar?`), barra de digitar arredondada, 8 cards maiores de perguntas sugeridas (2×4), avaliação inline `👍`/`👎` com comentário opcional, **conversas salvas** na barra lateral esquerda e ícone de engrenagem (`⚙️`) no canto inferior direito da sidebar.
 - **Acessar Gráficos e Relatórios (Página 2 — Painel & Relatórios no menu esquerdo):** Cross-Filtering Dinâmico estilo PowerBI, Curva S, Quadrante EVM (`CPI × SPI`), Semáforo & Raio-X por clique (Waterfall `BAC → EAC`), Auditoria Stage-Gate & Matriz de Riscos 5×5 e Geração de Relatórios Autônomos (CrewAI).
 - **Gerar Relatórios Autônomos (CrewAI):** Acionar a equipe de 4 agentes para produzir o parecer executivo completo com download imediato em `.md`.
 

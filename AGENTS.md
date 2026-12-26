@@ -56,13 +56,13 @@
   - `feedback/`: Persistência de avaliações (👍/👎 + comentário opcional) das respostas do chat com contrato abstrato (`FeedbackStore`), backend padrão SQLite (`data/feedback.db`), backend genérico SQLAlchemy (`SQLAlchemyFeedbackStore`) e fábrica configurável via `FEEDBACK_DB_URL`.
   - `cli.py`: Ponto de entrada CLI para geração de relatórios sem interface web.
 - **`tests/`:** Suíte completa de testes unitários cobrindo analytics, compliance, chat, conversations, feedback, health, prompts, regressões e reporting.
-- **`.streamlit/config.toml`:** Configuração padrão do Tema Escuro (*Dark Mode* / Deep Slate) com fonte Inter nativa.
+- **`.streamlit/config.toml`:** Configuração padrão do Tema Escuro (*Dark Mode* estilo Gemini Web: `#131314` / `#1E1F20`) com fonte Inter nativa.
 
 ---
 
 ## 🎨 Diretrizes de UI / Streamlit
-1. **Tema Noturno Obrigatório:** Cores de fundo `#0F172A` (background) e `#1E293B` (secondary), texto `#F1F5F9`, bordas `#334155`.
-2. **Página Inicial Limpa Estilo Gemini App (`app_pages/chat.py`):** Somente a conversa na área principal, conversas salvas na barra lateral esquerda, ícone discreto de engrenagem para configurações e acesso aos gráficos/relatórios via menu lateral (`Painel & Relatórios`).
+1. **Tema Noturno Obrigatório (Gemini Web Dark):** Cores de fundo `#131314` (background) e `#1E1F20` (secondary/sidebar), texto `#E3E3E3`, destaque `#8AB4F8`, bordas `#2E3033`.
+2. **Página Inicial Limpa Estilo Gemini App (`app_pages/chat.py`):** Somente a conversa na área principal (`✦ Olá, como posso lhe ajudar?` em cor sólida `#E3E3E3`), 8 cards maiores de perguntas pré-definidas (grade 2×4), conversas salvas na barra lateral esquerda, ícone discreto de engrenagem fixado no canto inferior direito da sidebar e acesso aos gráficos/relatórios via menu lateral (`Painel & Relatórios`).
 3. **Gráficos Plotly & Cross-Filtering (PowerBI):** Todos os gráficos devem conter `template="plotly_dark"`, fundos transparentes `paper_bgcolor="rgba(0,0,0,0)"`, `plot_bgcolor="rgba(0,0,0,0)"`, fontes `Inter` e suporte a seleção interativa (`on_select="rerun"`) para filtrar os demais visuais dinamicamente.
 4. **Depreciações:** NUNCA utilizar `use_container_width=True`. Utilizar `width="stretch"` ou a nova API nativa do Streamlit.
 5. **Segurança de API Key:** A chave `GEMINI_API_KEY` nunca deve ser exibida em texto aberto no front-end. Utilizar campo de senha `type="password"` ou carregar de `.env`.

@@ -1,13 +1,13 @@
 [theme]
 base = "dark"
-primaryColor = "#3B82F6"
-backgroundColor = "#0F172A"
-secondaryBackgroundColor = "#1E293B"
-codeBackgroundColor = "#1E293B"
-textColor = "#F1F5F9"
-linkColor = "#60A5FA"
-borderColor = "#334155"
-codeTextColor = "#CBD5E1"
+primaryColor = "#8AB4F8"
+backgroundColor = "#131314"
+secondaryBackgroundColor = "#1E1F20"
+codeBackgroundColor = "#1E1F20"
+textColor = "#E3E3E3"
+linkColor = "#8AB4F8"
+borderColor = "#2E3033"
+codeTextColor = "#D2D5D9"
 showWidgetBorder = true
 showSidebarBorder = true
 baseRadius = "8px"
@@ -45,17 +45,17 @@ chartCategoricalColors = [
     "#FB923C",
 ]
 
-dataframeBorderColor = "#334155"
-dataframeHeaderBackgroundColor = "#1E293B"
-dataframeHeaderTextColor = "#F8FAFC"
+dataframeBorderColor = "#2E3033"
+dataframeHeaderBackgroundColor = "#1E1F20"
+dataframeHeaderTextColor = "#E3E3E3"
 
 [theme.sidebar]
-backgroundColor = "#0F172A"
-secondaryBackgroundColor = "#1E293B"
-codeBackgroundColor = "#1E293B"
-textColor = "#F1F5F9"
-borderColor = "#334155"
-primaryColor = "#3B82F6"
+backgroundColor = "#1E1F20"
+secondaryBackgroundColor = "#282A2C"
+codeBackgroundColor = "#282A2C"
+textColor = "#E3E3E3"
+borderColor = "#2E3033"
+primaryColor = "#8AB4F8"
 
 [server]
 headless = true
